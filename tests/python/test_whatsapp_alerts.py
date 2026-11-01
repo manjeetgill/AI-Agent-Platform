@@ -37,6 +37,18 @@ def test_generic_notification_is_bounded_and_provider_neutral():
     assert 'This message cannot make a payment or complete a transaction.' in rendered
 
 
+def test_notification_detail_keeps_its_line_breaks():
+    payload = NotificationDelivery.model_validate({
+        'request_key': 'result-12345678', 'category': 'holding.result',
+        'title': 'Acme · H1 FY27 result · NSE', 'summary': 'Full result below.',
+        'detail': 'Price ₹39.8\n\n₹Cr   YOY  Sep26  Mar26\nSales ▲1%  65.4    105',
+        'occurred_at': datetime(2026, 10, 31, 21, 13, tzinfo=UTC),
+    })
+    rendered = notification_message('MyAlgoDesk-Alerts', payload)
+    assert 'Full result below.\nPrice ₹39.8\n\n₹Cr   YOY  Sep26  Mar26\nSales ▲1%  65.4    105' in rendered
+    assert rendered.index('Sales ▲1%') < rendered.index('Time:')
+
+
 def test_shared_sender_alert_is_scoped_and_sent_once(monkeypatch):
     with environment(monkeypatch) as (client, _, owner_key, _):
         _, channel, doc = setup(client, owner_key, monkeypatch)

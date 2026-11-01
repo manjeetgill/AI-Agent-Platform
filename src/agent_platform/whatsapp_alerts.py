@@ -44,6 +44,7 @@ class NotificationDelivery(Strict):
     category: str = Field(pattern=r'^[a-z][a-z0-9_.-]{0,49}$')
     title: str = Field(min_length=1, max_length=80)
     summary: str = Field(min_length=1, max_length=500)
+    detail: str | None = Field(default=None, max_length=1024)
     reference: str | None = Field(default=None, min_length=1, max_length=100)
     occurred_at: datetime
     test_mode: bool = False
@@ -57,6 +58,15 @@ class NotificationDelivery(Strict):
         if not cleaned:
             raise ValueError('must contain visible text')
         return cleaned
+
+    @field_validator('detail')
+    @classmethod
+    def visible_block(cls, value):
+        # A detail block is the one field that keeps its newlines: it carries the result card's
+        # table. Only empty or whitespace-only blocks are rejected.
+        if value is not None and not value.strip():
+            raise ValueError('must contain visible text')
+        return value
 
     @field_validator('occurred_at')
     @classmethod
@@ -103,6 +113,8 @@ def notification_message(app_name: str, notification: NotificationDelivery) -> s
     label = name + (' TEST notification' if notification.test_mode else '' if trade else ' notification')
     title = f'*{notification.title}*' if trade else notification.title
     parts = [label, title, notification.summary]
+    if notification.detail:
+        parts.append(notification.detail)
     if notification.reference:
         parts.append('Reference: ' + notification.reference)
     parts.extend((f'Time: {moment:%d %b %Y, %I:%M %p} IST',
@@ -204,6 +216,7 @@ def install_alerts(app):
         return {'recipient_verification': 'inbound_one_time_code', 'verification_ttl_seconds': 600,
                 'generic_notifications': True, 'market_alerts': True, 'approved_templates': has_template,
                 'requires_recent_conversation': False, 'payment_actions': False,
+                'multi_line_notifications': True,
                 'sender_ownership': 'consuming_app_or_operator_approved_shared_route'}
 
     @router.put('/route')
