@@ -198,11 +198,17 @@ async def ingest(pool, channel, payload):
                     ).fetchone()
                     from .whatsapp_alerts import consume_verification
                     verification = await consume_verification(conn, channel['id'], sender, body)
-                    clinic_control = channel.get('execution_mode') == 'SAHAYAK' and body.strip().lower() in {'human', 'agent', 'stop', 'unsubscribe'}
+                    clean_text = body.strip().lower()
+                    clinic_mode = channel.get('execution_mode') == 'SAHAYAK'
+                    clinic_control = clinic_mode and clean_text in {'human', 'agent', 'stop', 'unsubscribe'}
+                    # If conversation is currently in HUMAN mode, sending "agent" or "bot" or "menu" restores AUTO mode
+                    if conversation["mode"] == "HUMAN" and clean_text in {"agent", "bot", "menu", "start"}:
+                        await conn.execute("UPDATE whatsapp_conversations SET mode='AUTO' WHERE id=%s", (conversation["id"],))
+                        conversation["mode"] = "AUTO"
                     handoff = (
-                        not body.strip()
+                        (not body.strip() and not clinic_mode)
                         or len(body) > 1500
-                        or (not clinic_control and body.strip().lower() in {"human", "agent", "stop", "unsubscribe"})
+                        or (not clinic_control and clean_text in {"human", "agent", "stop", "unsubscribe"})
                     )
                     state = (
                         "CANCELLED" if verification else "HANDOFF"
@@ -225,9 +231,9 @@ async def ingest(pool, channel, payload):
                         if clinic_control:
                             # Let Sahayak persist consent/handoff, but cancel older queued automatic replies immediately.
                             await conn.execute("UPDATE whatsapp_messages SET status='CANCELLED' WHERE conversation_id=%s AND id<>%s AND NOT human_reply AND status IN ('PENDING','GENERATING','READY')", (conversation['id'], inserted['id']))
-                        if body.strip().lower() in {"stop", "unsubscribe"}:
+                        if clean_text in {"stop", "unsubscribe"}:
                             await conn.execute('UPDATE whatsapp_conversations SET opted_out=true WHERE id=%s', (conversation['id'],))
-                        if handoff:
+                        if handoff and not clinic_mode:
                             await conn.execute(
                                 "UPDATE whatsapp_conversations SET mode='HUMAN' WHERE id=%s",
                                 (conversation["id"],),
