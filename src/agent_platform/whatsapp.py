@@ -150,12 +150,18 @@ async def ingest(pool, channel, payload):
                              OR (delivery='delivered' AND %s='read'))""",
                             (status["status"], channel["id"], status.get("id"), status["status"]),
                         )
+                        err = None
+                        if status["status"] == "failed" and status.get("errors"):
+                            first_err = status["errors"][0] if isinstance(status["errors"], list) else status["errors"]
+                            if isinstance(first_err, dict):
+                                err = first_err.get("title") or first_err.get("message") or str(first_err.get("code") or "")
                         await conn.execute(
-                            """UPDATE whatsapp_alert_deliveries SET delivery=%s,updated_at=now()
+                            """UPDATE whatsapp_alert_deliveries SET delivery=%s,
+                            error=COALESCE(NULLIF(%s,''),error),updated_at=now()
                             WHERE channel_id=%s AND provider_id=%s AND
                             (delivery IS NULL OR delivery NOT IN ('read','delivered')
                              OR (delivery='delivered' AND %s='read'))""",
-                            (status['status'], channel['id'], status.get('id'), status['status']),
+                            (status['status'], err or '', channel['id'], status.get('id'), status['status']),
                         )
                         # Ignore stale receipts; sent/read evidence takes precedence over uncertainty.
                         await conn.execute(
