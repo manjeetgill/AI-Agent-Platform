@@ -5,6 +5,7 @@ services:
       POSTGRES_DB: agent_platform
       POSTGRES_PASSWORD: ${AGENT_DB_PASSWORD:?Set AGENT_DB_PASSWORD}
     volumes: [agent_data:/var/lib/postgresql/data]
+    restart: unless-stopped
     healthcheck:
       test: [CMD-SHELL, pg_isready -U postgres -d agent_platform]
       interval: 5s
