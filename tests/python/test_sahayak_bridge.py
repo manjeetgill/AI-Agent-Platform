@@ -136,6 +136,8 @@ def test_interactive_limits_and_long_text_fallback():
     from agent_platform.whatsapp_interactive import interactive_reply
     options={'button':'Choose','choices':[{'id':'sc:'+'a'*20+':'+str(n),'title':'Option '+str(n)} for n in range(4)]}
     assert interactive_reply('Choose',options)['type']=='list'
+    wp_options={'button':'Choose account','choices':[{'id':'wp:'+'c'*20+':'+str(n),'title':'acct'+str(n)} for n in range(2)]}
+    assert interactive_reply('Choose account',wp_options)['type']=='button'
     assert interactive_reply('x'*1025,options) is None
     options['choices'][1]['id']=options['choices'][0]['id']
     with pytest.raises(ValueError):interactive_reply('Choose',options)
