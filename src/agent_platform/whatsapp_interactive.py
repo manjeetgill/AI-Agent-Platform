@@ -12,7 +12,7 @@ def interactive_reply(text, options):
         raise ValueError('Invalid choice count')
     ids = set()
     for c in choices:
-        if not isinstance(c, dict) or not re.fullmatch(r'sc:[a-f0-9]{20}:\d', c.get('id', '')):
+        if not isinstance(c, dict) or not re.fullmatch(r'(?:sc|wp):[a-f0-9]{20}:\d', c.get('id', '')):
             raise ValueError('Invalid choice id')
         if c['id'] in ids or not isinstance(c.get('title'), str) or not 1 <= len(c['title']) <= 24:
             raise ValueError('Invalid choice title')

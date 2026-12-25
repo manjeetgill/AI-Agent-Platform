@@ -191,7 +191,7 @@ async def ingest(pool, channel, payload):
                         if isinstance(selection, dict):
                             chosen = selection.get('button_reply') or selection.get('list_reply') or {}
                             body = chosen.get('id', '') if isinstance(chosen, dict) else ''
-                            if not isinstance(body, str) or not re.fullmatch(r'sc:[a-f0-9]{20}:\d', body):
+                            if not isinstance(body, str) or not re.fullmatch(r'(?:sc|wp):[a-f0-9]{20}:\d', body):
                                 body = ''
                     if not isinstance(body, str):
                         body = ""
